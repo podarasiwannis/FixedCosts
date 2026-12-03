@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>FixedCosts - Subscriptions, Bills & Free Trials Tracker</title>
+<meta name="description" content="Track subscriptions, bills and free trials in euros. Παρακολούθησε συνδρομές, λογαριασμούς και δωρεάν δοκιμές.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="FixedCosts - Subscriptions, Bills & Free Trials Tracker">
+<meta property="og:description" content="Track subscriptions, bills and free trials in euros. Παρακολούθησε συνδρομές, λογαριασμούς και δωρεάν δοκιμές.">
+<link rel="manifest" id="mf">
+<link rel="icon" id="ic">
+<link rel="apple-touch-icon" id="ai">
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+:root{--bg:#0b1020;--card:#151b30;--card2:#1d2540;--tx:#eef1fb;--mu:#8b94b3;--ac:#7c8cff;--bd:#252e4d}
+html.light{--bg:#f3f5fb;--card:#fff;--card2:#eef1f9;--tx:#151a2e;--mu:#6a7391;--ac:#4f5fe8;--bd:#e0e5f2}
+html,body{background:var(--bg);color:var(--tx);-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding-top:env(safe-area-inset-top)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:20px}
+.c2{background:var(--card2)}.mu{color:var(--mu)}.ac{color:var(--ac)}
+.btn{background:var(--ac);color:#fff;border-radius:14px;font-weight:600;padding:.8rem 1rem}
+.inp{width:100%;background:var(--card2);border:1px solid var(--bd);border-radius:12px;padding:.75rem;color:var(--tx);outline:none;font-size:16px}
+.inp:focus{border-color:var(--ac)}
+.chip{background:var(--card2);border:1px solid var(--bd);border-radius:999px;padding:.35rem .8rem;font-size:.85rem;white-space:nowrap}
+.chip.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.nav{background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom)}
+.nav button{flex:1;padding:.6rem 0;font-size:.7rem;color:var(--mu)}.nav button.on{color:var(--ac)}
+#sheet{transform:translateY(100%);transition:transform .25s}#sheet.open{transform:none}
+.noscroll::-webkit-scrollbar{display:none}
+@keyframes up{from{opacity:0;transform:translateY(6px)}to{opacity:1}}.row{animation:up .2s}
+</style>
+</head>
+<body class="max-w-md mx-auto min-h-screen">
+<main id="app" class="px-4 pt-5" style="padding-bottom:100px"></main>
+<!-- Ad banner (hidden). To show: remove display:none; and set #app padding-bottom to 150px -->
+<div id="ad" class="fixed left-0 right-0 mx-auto max-w-md flex items-center justify-center text-[11px] mu c2" style="display:none;bottom:calc(58px + env(safe-area-inset-bottom));height:44px;border-top:1px solid var(--bd)"></div>
+<nav class="nav fixed bottom-0 left-0 right-0 mx-auto max-w-md flex" id="nav" style="display:none"></nav>
+<div id="ov" class="fixed inset-0 bg-black/60 hidden" onclick="closeSheet()"></div>
+<div id="sheet" class="card fixed bottom-0 left-0 right-0 mx-auto max-w-md p-5 overflow-y-auto" style="max-height:92vh;border-radius:24px 24px 0 0"></div>
+
+<script>
+const K='fixedcosts_v1',$=s=>document.querySelector(s);
+/* ---------- language ---------- */
+let L=localStorage.getItem('fc_lang')||(/^el/i.test(navigator.language)?'el':'en');
+const EL={'Home':'Αρχική','Trials':'Δοκιμές','Add':'Προσθήκη','Menu':'Μενού','Loading…':'Φόρτωση…','Add to calendar':'Προσθήκη στο ημερολόγιο','Reminder':'Υπενθύμιση','No reminder':'Χωρίς υπενθύμιση','Same day':'Την ίδια μέρα','1 day before':'1 μέρα πριν','2 days before':'2 μέρες πριν','3 days before':'3 μέρες πριν','1 week before':'1 εβδομάδα πριν',
+'After saving you can add it to your calendar.':'Μετά την αποθήκευση μπορείς να το προσθέσεις στο ημερολόγιό σου.','Download .ics file (Outlook & others)':'Λήψη αρχείου .ics (Outlook και άλλα)','Not now':'Όχι τώρα',
+'Works without installing the app.':'Δουλεύει χωρίς να εγκαταστήσεις την εφαρμογή.','Google Calendar may use your default notification. You can change it inside the event.':'Το Google Calendar μπορεί να χρησιμοποιήσει την προεπιλεγμένη σου ειδοποίηση. Μπορείς να την αλλάξεις μέσα στο γεγονός.',
+'Calendar events do not update automatically. If you change the date or amount, add it again and delete the old event.':'Τα γεγονότα του ημερολογίου δεν ενημερώνονται αυτόματα. Αν αλλάξεις ημερομηνία ή ποσό, πρόσθεσέ το ξανά και διέγραψε το παλιό.',
+'Install app on your phone':'Εγκατάσταση εφαρμογής στο κινητό','On iPhone: tap Share, then “Add to Home Screen”.':'Στο iPhone: πάτα «Κοινοποίηση» και μετά «Προσθήκη στην αρχική οθόνη».','Open your browser menu and choose “Install app” or “Add to Home screen”.':'Άνοιξε το μενού του browser και διάλεξε «Εγκατάσταση εφαρμογής» ή «Προσθήκη στην αρχική οθόνη».',
+'Track subscriptions, bills and free trials.':'Παρακολούθησε συνδρομές, λογαριασμούς και δωρεάν δοκιμές.',
+'Sign in to keep your data safe on all your devices.':'Συνδέσου για να έχεις τα δεδομένα σου σε όλες τις συσκευές σου.',
+'Continue with Google':'Συνέχεια με Google','or get a sign-in link by email':'ή λάβε σύνδεσμο σύνδεσης με email','Email me a sign-in link':'Στείλε μου σύνδεσμο με email',
+'Privacy Policy':'Πολιτική Απορρήτου','Could not load your data':'Δεν φορτώθηκαν τα δεδομένα σου','Error':'Σφάλμα',
+'Your data is safe. Check your connection and try again.':'Τα δεδομένα σου είναι ασφαλή. Έλεγξε τη σύνδεση και δοκίμασε ξανά.','Try again':'Δοκίμασε ξανά','Sign out':'Αποσύνδεση',
+'Monthly':'Μηνιαίο','Bi-monthly':'Διμηνιαίο','Quarterly':'Τριμηνιαίο','Semi-annual':'Εξαμηνιαίο','Yearly':'Ετήσιο','Today':'Σήμερα','Tomorrow':'Αύριο','Edit':'Επεξεργασία','Delete':'Διαγραφή',
+'Trials ending soon:':'Λήγουν σύντομα δοκιμές:','review':'δες τις','Next 30 days':'Επόμενες 30 ημέρες','payments':'πληρωμές','Nothing due in the next 30 days 🎉':'Καμία πληρωμή τις επόμενες 30 ημέρες 🎉',
+'All expenses':'Όλα τα έξοδα','No expenses yet. Add your first subscription or bill.':'Δεν έχεις έξοδα ακόμα. Πρόσθεσε την πρώτη συνδρομή ή λογαριασμό σου.','+ Add expense':'+ Προσθήκη εξόδου',
+'Free Trials':'Δωρεάν δοκιμές','Cancel before the countdown hits zero.':'Ακύρωσε πριν μηδενιστεί η αντίστροφη μέτρηση.','Ends':'Λήγει','then':'μετά','ended':'έληξε','day':'ημέρα','days':'ημέρες',
+'Keep → add to expenses':'Κράτα → στα έξοδα','Cancelled ✓':'Ακυρώθηκε ✓','No active trials.':'Καμία ενεργή δοκιμή.','+ Track a free trial':'+ Νέα δωρεάν δοκιμή',
+'Buy me a coffee · Support the Creator':'Κέρασέ με έναν καφέ · Στήριξε τον δημιουργό','Signed in as':'Συνδεδεμένος ως','Theme':'Θέμα','Light':'Φωτεινό','Dark':'Σκοτεινό','Language':'Γλώσσα',
+'Export backup (JSON)':'Εξαγωγή αντιγράφου (JSON)','Import backup':'Εισαγωγή αντιγράφου','Erase all expenses':'Διαγραφή όλων των εξόδων','Delete my account and data':'Διαγραφή λογαριασμού και δεδομένων',
+'Your data is stored in your private account, protected by your sign-in.':'Τα δεδομένα σου αποθηκεύονται στον ιδιωτικό σου λογαριασμό, προστατευμένα από τη σύνδεσή σου.',
+'Tip: install via “Add to Home Screen”.':'Συμβουλή: εγκατάσταση από «Προσθήκη στην αρχική οθόνη».',
+'Delete all expenses and trials?':'Διαγραφή όλων των εξόδων και δοκιμών;','Delete this expense?':'Διαγραφή αυτού του εξόδου;',
+'Permanently delete your account and all your data? This cannot be undone.':'Οριστική διαγραφή του λογαριασμού και όλων των δεδομένων σου; Δεν αναιρείται.',
+'Found expenses saved on this device. Add them to your account?':'Βρέθηκαν έξοδα αποθηκευμένα σε αυτή τη συσκευή. Να προστεθούν στον λογαριασμό σου;',
+'Import replaces your current list. Continue?':'Η εισαγωγή αντικαθιστά την τρέχουσα λίστα σου. Συνέχεια;',
+'Enter a valid email address.':'Γράψε ένα έγκυρο email.','Link sent to':'Ο σύνδεσμος στάλθηκε στο','Open it on this device (check spam too).':'Άνοιξέ τον σε αυτή τη συσκευή (έλεγξε και τα spam).',
+'Could not send the link':'Αποτυχία αποστολής συνδέσμου','Sign-in failed':'Αποτυχία σύνδεσης','Please fill in name, amount and date.':'Συμπλήρωσε όνομα, ποσό και ημερομηνία.','Invalid backup file':'Μη έγκυρο αρχείο αντιγράφου',
+'Could not save to your account':'Η αποθήκευση στον λογαριασμό απέτυχε',
+'Your data was deleted. For security, sign out, sign in again, then delete the account once more.':'Τα δεδομένα σου διαγράφηκαν. Για ασφάλεια, αποσυνδέσου, συνδέσου ξανά και διέγραψε τον λογαριασμό άλλη μια φορά.',
+'Cannot connect':'Αδυναμία σύνδεσης','Check your internet connection and reload the page.':'Έλεγξε τη σύνδεσή σου και ξαναφόρτωσε τη σελίδα.',
+'Add expense':'Προσθήκη εξόδου','Add free trial':'Προσθήκη δοκιμής','Edit expense':'Επεξεργασία εξόδου','Edit free trial':'Επεξεργασία δοκιμής','Expense':'Έξοδο','Free trial':'Δωρεάν δοκιμή',
+'Name':'Όνομα','Amount (€)':'Ποσό (€)','after trial':'μετά τη δοκιμή','Frequency':'Συχνότητα','Trial ends on':'Η δοκιμή λήγει στις','Next due date':'Επόμενη πληρωμή','Save changes':'Αποθήκευση','e.g. Netflix':'π.χ. Netflix',
+'Cloud & Tech':'Cloud & Τεχνολογία','Home & Bills':'Σπίτι & Λογαριασμοί','Fitness':'Γυμναστική','Financial':'Οικονομικά','Custom':'Άλλο',
+'Electricity (PPC)':'Ρεύμα (ΔΕΗ)','Electricity (Protergia)':'Ρεύμα (Protergia)','Gas':'Φυσικό αέριο','Internet / Phone':'Internet / Τηλέφωνο','Kinochrista':'Κοινόχρηστα','Water':'Νερό','Gym':'Γυμναστήριο','Martial Arts':'Πολεμικές τέχνες','Insurance':'Ασφάλεια','Loan installment':'Δόση δανείου'};
+const t=k=>L==='el'&&EL[k]||k;
+const dayTxt=n=>n===0?t('Today'):n===1?t('Tomorrow'):L==='el'?`σε ${n} ημέρες`:`in ${n} days`;
+function setLang(l){L=l;localStorage.setItem('fc_lang',l);document.documentElement.lang=l;render()}
+const langSw=()=>['el','en'].map(l=>`<button class="chip ${L===l?'on':''}" onclick="setLang('${l}')">${l.toUpperCase()}</button>`).join(' ');
+
+/* ---------- helpers & state ---------- */
+let S={items:[],trials:[],light:localStorage.getItem('fc_light')==='1',tab:'home',user:undefined,busy:false,err:'',msg:''};
+let warned=false;
+const save=()=>{
+ try{localStorage.setItem('fc_light',S.light?'1':'0')}catch(e){}
+ if(!S.user||S.err)return;
+ FB.save({items:S.items,trials:S.trials,light:S.light}).catch(e=>{console.error(e);if(!warned){warned=true;alert(t('Could not save to your account')+' ('+(e.code||'error')+')')}});
+};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur=n=>new Intl.NumberFormat('el-GR',{style:'currency',currency:'EUR'}).format(n);
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const parse=s=>{const[y,m,d]=s.split('-');return new Date(y,m-1,d)};
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const STEP={monthly:1,bimonthly:2,quarterly:3,semiannual:6,yearly:12};
+const FLK={monthly:'Monthly',bimonthly:'Bi-monthly',quarterly:'Quarterly',semiannual:'Semi-annual',yearly:'Yearly'};
+const FL=k=>t(FLK[k]);
+const addM=(d,n)=>{const r=new Date(d),day=r.getDate();r.setDate(1);r.setMonth(r.getMonth()+n);r.setDate(Math.min(day,new Date(r.getFullYear(),r.getMonth()+1,0).getDate()));return r};
+const nextDue=e=>{const o=parse(e.due);let k=0,d=o;while(d<today())d=addM(o,++k*STEP[e.freq]);return d};
+const daysTo=d=>Math.round((d-today())/864e5);
+const monthly=e=>e.amount/STEP[e.freq];
+const fmtD=d=>d.toLocaleDateString(L==='el'?'el-GR':'en-GB',{day:'numeric',month:'short'});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const CATS={
+ 'Streaming':{i:'🎬',p:['Netflix','Spotify','Ertflix','Cosmote TV','Nova','Vodafone TV','Prime Video','Disney+']},
+ 'Cloud & Tech':{i:'☁️',p:['iCloud','Google One','ChatGPT','Canva','Web Hosting','Domain Names']},
+ 'Home & Bills':{i:'🏠',p:['Electricity (PPC)','Electricity (Protergia)','Gas','Internet / Phone','Kinochrista','Water']},
+ 'Fitness':{i:'💪',p:['Gym','CrossFit','Martial Arts']},
+ 'Financial':{i:'🏦',p:['Insurance','Loan installment']},
+ 'Custom':{i:'✨',p:[]}
+};
+/* validates & cleans any list coming from the cloud or an imported file */
+const okD=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s);
+const cl=(a,end,max)=>(Array.isArray(a)?a:[]).filter(e=>e&&typeof e.name==='string'&&typeof e.amount==='number'&&isFinite(e.amount)&&e.amount>=0&&e.amount<1e7&&STEP[e.freq]&&okD(end?e.end:e.due)).slice(0,max)
+ .map(e=>({id:typeof e.id==='string'&&/^[a-z0-9]{1,24}$/.test(e.id)?e.id:uid(),name:e.name.slice(0,80),cat:CATS[e.cat]?e.cat:'Custom',amount:e.amount,freq:e.freq,remind:[-1,0,1,2,3,7].includes(e.remind)?e.remind:(end?1:2),[end?'end':'due']:end?e.end:e.due}));
+
+/* ---------- auth ---------- */
+window.authChanged=async u=>{
+ S.err='';S.msg='';closeSheet();
+ if(!u){S.user=null;S.items=[];S.trials=[];S.busy=false;render();return}
+ S.user=u;S.tab='home';S.busy=true;render();
+ try{
+  const d=await FB.load();
+  if(!d){
+   const o=JSON.parse(localStorage.getItem(K)||'null');
+   S.items=[];S.trials=[];
+   if(o&&(cl(o.items,false,300).length||cl(o.trials,true,100).length)&&confirm(t('Found expenses saved on this device. Add them to your account?'))){S.items=cl(o.items,false,300);S.trials=cl(o.trials,true,100);localStorage.removeItem(K)}
+   S.busy=false;save();
+  }else{S.items=cl(d.items,false,300);S.trials=cl(d.trials,true,100);if(typeof d.light==='boolean')S.light=d.light}
+ }catch(e){console.error(e);S.err=e.code||'load-failed'}
+ S.busy=false;render();
+};
+const doGoogle=()=>FB.google().catch(e=>{if(!/popup-closed|cancelled/.test(e.code))alert(t('Sign-in failed')+': '+e.code)});
+async function doMail(){
+ const e=$('#em').value.trim();
+ if(!/^\S+@\S+\.\S+$/.test(e)){alert(t('Enter a valid email address.'));return}
+ try{FB.lang(L);await FB.mail(e);S.msg=t('Link sent to')+' '+e+'. '+t('Open it on this device (check spam too).');render()}catch(x){alert(t('Could not send the link')+': '+x.code)}
+}
+async function delAcc(){
+ if(!confirm(t('Permanently delete your account and all your data? This cannot be undone.')))return;
+ try{await FB.del()}catch(e){alert(e.code==='auth/requires-recent-login'?t('Your data was deleted. For security, sign out, sign in again, then delete the account once more.'):t('Error')+': '+e.code)}
+}
+
+/* ---------- render ---------- */
+function render(){
+ document.documentElement.classList.toggle('light',S.light);
+ const ok=S.user&&!S.busy&&!S.err,tb=S.tab;
+ $('#nav').style.display=ok?'':'none';
+ $('#nav').innerHTML=[['home','🏠','Home'],['trials','⏳','Trials'],['add','＋','Add'],['settings','⚙️','Menu']]
+  .map(([k,i,l])=>`<button class="${tb===k?'on':''}" onclick="${k==='add'?'openSheet()':`go('${k}')`}"><div class="text-xl leading-none">${i}</div>${t(l)}</button>`).join('');
+ $('#app').innerHTML=S.err?errView():(S.user===undefined||S.busy)?`<p class="text-center mu mt-24">${t('Loading…')}</p>`:!S.user?loginView():tb==='home'?home():tb==='trials'?trials():settings();
+}
+const go=x=>{S.tab=x;render();scrollTo(0,0)};
+const PRIV=()=>`<a href="privacy.html#${L}" target="_blank" class="underline">${t('Privacy Policy')}</a>`;
+
+function loginView(){
+ return `<div class="text-right">${langSw()}</div><div class="mt-12 text-center"><div class="text-5xl mb-3">€</div><h1 class="text-3xl font-bold">FixedCosts</h1>
+ <p class="mu mt-2 mb-8">${t('Track subscriptions, bills and free trials.')}<br>${t('Sign in to keep your data safe on all your devices.')}</p></div>
+ <button class="btn w-full mb-5" onclick="doGoogle()">${t('Continue with Google')}</button>
+ <div class="text-center text-xs mu mb-3">${t('or get a sign-in link by email')}</div>
+ <input id="em" type="email" inputmode="email" autocomplete="email" class="inp mb-3" placeholder="you@example.com">
+ <button class="chip w-full py-3" onclick="doMail()">${t('Email me a sign-in link')}</button>
+ ${S.msg?`<p class="text-sm ac text-center mt-4">${esc(S.msg)}</p>`:''}
+ <p class="text-xs mu text-center mt-8">${PRIV()}</p>`;
+}
+function errView(){
+ return `<div class="card p-6 mt-16 text-center"><div class="text-3xl mb-2">⚠️</div><p class="font-semibold mb-1">${t('Could not load your data')}</p>
+ <p class="text-sm mu mb-4">${t('Error')}: ${esc(S.err)}. ${t('Your data is safe. Check your connection and try again.')}</p>
+ <button class="btn w-full mb-2" onclick="authChanged(S.user)">${t('Try again')}</button><button class="chip w-full py-3" onclick="FB.out()">${t('Sign out')}</button></div>`;
+}
+function itemRow(e,up){
+ const d=nextDue(e),n=daysTo(d);
+ return `<div class="card row p-3 mb-2 flex items-center gap-3">
+  <div class="text-2xl w-10 h-10 flex items-center justify-center rounded-xl c2">${CATS[e.cat].i}</div>
+  <div class="flex-1 min-w-0"><div class="font-semibold truncate">${esc(e.name)}</div><div class="text-xs mu">${FL(e.freq)} · ${dayTxt(n)} (${fmtD(d)})</div></div>
+  <div class="text-right"><div class="font-bold">${eur(e.amount)}</div>
+   ${up?'':`<div class="text-xs mt-1"><button class="mr-3" title="${t('Add to calendar')}" onclick="calSheet('${e.id}')">📅</button><button class="ac mr-3" onclick="openSheet('${e.id}')">${t('Edit')}</button><button class="text-red-400" onclick="delItem('${e.id}')">${t('Delete')}</button></div>`}</div></div>`;
+}
+function home(){
+ const m=S.items.reduce((a,e)=>a+monthly(e),0);
+ const up=S.items.map(e=>({e,d:nextDue(e)})).filter(x=>daysTo(x.d)<=30).sort((a,b)=>a.d-b.d);
+ const soon=S.trials.filter(r=>daysTo(parse(r.end))<=3);
+ return `<h1 class="text-2xl font-bold mb-4">FixedCosts <span class="text-base mu font-normal">🇬🇷🇪🇺</span></h1>
+ ${soon.length?`<div class="card p-3 mb-4 text-sm" style="border-color:#f59e0b;background:rgba(245,158,11,.12)">⚠️ <b>${t('Trials ending soon:')}</b> ${soon.map(r=>esc(r.name)).join(', ')} — <button class="underline" onclick="go('trials')">${t('review')}</button></div>`:''}
+ <div class="grid grid-cols-2 gap-3 mb-6">
+  <div class="card p-4" style="background:linear-gradient(135deg,var(--ac),#9b6bff);border:0;color:#fff"><div class="text-xs opacity-80">${t('Monthly')}</div><div class="text-2xl font-bold mt-1">${eur(m)}</div></div>
+  <div class="card p-4"><div class="text-xs mu">${t('Yearly')}</div><div class="text-2xl font-bold mt-1">${eur(m*12)}</div></div></div>
+ <div class="flex justify-between items-end mb-2"><h2 class="font-semibold">${t('Next 30 days')}</h2><span class="text-xs mu">${up.length} ${t('payments')} · ${eur(up.reduce((a,x)=>a+x.e.amount,0))}</span></div>
+ ${up.length?up.map(x=>itemRow(x.e,true)).join(''):`<div class="card p-5 text-center mu text-sm mb-2">${t('Nothing due in the next 30 days 🎉')}</div>`}
+ <h2 class="font-semibold mt-6 mb-2">${t('All expenses')} (${S.items.length})</h2>
+ ${S.items.length?[...S.items].sort((a,b)=>nextDue(a)-nextDue(b)).map(e=>itemRow(e)).join(''):
+ `<div class="card p-8 text-center"><div class="text-4xl mb-2">🧾</div><div class="mu text-sm mb-4">${t('No expenses yet. Add your first subscription or bill.')}</div><button class="btn" onclick="openSheet()">${t('+ Add expense')}</button></div>`}`;
+}
+function trials(){
+ const list=[...S.trials].sort((a,b)=>a.end.localeCompare(b.end));
+ return `<h1 class="text-2xl font-bold mb-1">${t('Free Trials')}</h1><p class="text-sm mu mb-4">${t('Cancel before the countdown hits zero.')}</p>
+ ${list.map(r=>{const n=daysTo(parse(r.end)),col=n<0?'#ef4444':n<=3?'#f59e0b':'#22c55e';
+  return `<div class="card p-4 mb-3 row"><div class="flex items-center gap-3"><div class="text-2xl">${CATS[r.cat].i}</div>
+   <div class="flex-1"><div class="font-semibold">${esc(r.name)}</div><div class="text-xs mu">${t('Ends')} ${fmtD(parse(r.end))} · ${t('then')} ${eur(r.amount)} (${FL(r.freq).toLowerCase()})</div></div>
+   <button class="text-xl" title="${t('Add to calendar')}" onclick="calSheet('${r.id}',true)">📅</button><div class="text-center px-3 py-1 rounded-xl" style="background:${col}22;color:${col}"><div class="text-xl font-bold leading-tight">${n<0?'!':n}</div><div class="text-[10px]">${n<0?t('ended'):n===1?t('day'):t('days')}</div></div></div>
+   <div class="flex gap-2 mt-3 text-sm"><button class="chip flex-1" onclick="convTrial('${r.id}')">${t('Keep → add to expenses')}</button><button class="chip" onclick="openSheet('${r.id}',true)">${t('Edit')}</button><button class="chip text-red-400" onclick="delTrial('${r.id}')">${t('Cancelled ✓')}</button></div></div>`}).join('')
+  ||`<div class="card p-8 text-center mu text-sm">${t('No active trials.')}</div>`}
+ <button class="btn w-full mt-2" onclick="openSheet(null,true)">${t('+ Track a free trial')}</button>`;
+}
+function settings(){
+ return `<h1 class="text-2xl font-bold mb-4">${t('Menu')}</h1>
+ <a href="YOUR_BUY_ME_A_COFFEE_LINK_HERE" target="_blank" rel="noopener" class="btn flex items-center justify-center gap-2 mb-4" style="background:#ffdd00;color:#111">☕ ${t('Buy me a coffee · Support the Creator')}</a>
+ <div class="card p-4 mb-4 text-sm"><div class="mu text-xs">${t('Signed in as')}</div><div class="font-semibold truncate">${esc(S.user.email||S.user.displayName||'')}</div></div>
+ <div class="card divide-y">
+  <div class="w-full p-4 flex justify-between items-center"><span>${t('Language')}</span><span>${langSw()}</span></div>
+  ${standalone?'':`<button class="w-full p-4 text-left" onclick="install()">📲 ${t('Install app on your phone')}</button>`}
+  <button class="w-full p-4 flex justify-between" onclick="S.light=!S.light;save();render()"><span>${t('Theme')}</span><span class="mu">${S.light?'☀️ '+t('Light'):'🌙 '+t('Dark')}</span></button>
+  <button class="w-full p-4 text-left" onclick="exportData()">⬇️ ${t('Export backup (JSON)')}</button>
+  <label class="block w-full p-4">⬆️ ${t('Import backup')}<input type="file" accept=".json" class="hidden" onchange="importData(event)"></label>
+  <button class="w-full p-4 text-left" onclick="FB.out()">↩️ ${t('Sign out')}</button>
+  <button class="w-full p-4 text-left text-red-400" onclick="if(confirm(t('Delete all expenses and trials?'))){S.items=[];S.trials=[];save();render()}">🗑 ${t('Erase all expenses')}</button>
+  <button class="w-full p-4 text-left text-red-400" onclick="delAcc()">⛔ ${t('Delete my account and data')}</button>
+ </div>
+ <p class="text-xs mu text-center mt-6">${t('Your data is stored in your private account, protected by your sign-in.')}<br>${t('Tip: install via “Add to Home Screen”.')}<br><br>${PRIV()}</p>`;
+}
+
+/* ---------- sheet / form ---------- */
+let F={};
+function openSheet(id=null,trial=false){
+ const src=id?(S.items.find(x=>x.id===id)||S.trials.find(x=>x.id===id)):null;
+ const isT=src?!!src.end:trial;
+ F=src?{id:src.id,trial:isT,name:src.name,cat:src.cat,amount:src.amount,freq:src.freq,remind:src.remind,date:isT?src.end:src.due}
+      :{id:null,trial:isT,name:'',cat:'Streaming',amount:'',freq:'monthly',remind:isT?1:2,date:iso(today())};
+ sheet();$('#ov').classList.remove('hidden');requestAnimationFrame(()=>$('#sheet').classList.add('open'));
+}
+const setCat=i=>{sv();F.cat=Object.keys(CATS)[i];sheet()},pick=i=>{sv();F.name=t(CATS[F.cat].p[i]);sheet()},setTrial=b=>{sv();F.trial=b;sheet()};
+function sheet(){
+ $('#sheet').innerHTML=`<div class="flex justify-between items-center mb-4"><h2 class="text-lg font-bold">${t((F.id?'Edit ':'Add ')+(F.trial?'free trial':'expense'))}</h2><button class="mu text-2xl" onclick="closeSheet()">✕</button></div>
+ ${F.id?'':`<div class="flex gap-2 mb-4"><button class="chip flex-1 ${!F.trial?'on':''}" onclick="setTrial(false)">${t('Expense')}</button><button class="chip flex-1 ${F.trial?'on':''}" onclick="setTrial(true)">${t('Free trial')}</button></div>`}
+ <div class="flex gap-2 overflow-x-auto noscroll mb-3">${Object.keys(CATS).map((c,i)=>`<button class="chip ${F.cat===c?'on':''}" onclick="setCat(${i})">${CATS[c].i} ${t(c)}</button>`).join('')}</div>
+ ${CATS[F.cat].p.length?`<div class="flex gap-2 overflow-x-auto noscroll mb-4">${CATS[F.cat].p.map((p,i)=>`<button class="chip" onclick="pick(${i})">${t(p)}</button>`).join('')}</div>`:''}
+ <label class="text-xs mu">${t('Name')}</label><input id="f_name" class="inp mb-3" value="${esc(F.name)}" maxlength="80" placeholder="${t('e.g. Netflix')}">
+ <div class="grid grid-cols-2 gap-3 mb-3">
+  <div><label class="text-xs mu">${t('Amount (€)')}${F.trial?' '+t('after trial'):''}</label><input id="f_amount" type="number" inputmode="decimal" step="0.01" min="0" class="inp" value="${F.amount}" placeholder="0.00"></div>
+  <div><label class="text-xs mu">${t('Frequency')}</label><select id="f_freq" class="inp">${Object.keys(STEP).map(k=>`<option value="${k}" ${F.freq===k?'selected':''}>${FL(k)}</option>`).join('')}</select></div></div>
+ <label class="text-xs mu">${F.trial?t('Trial ends on'):t('Next due date')}</label><input id="f_date" type="date" class="inp mb-3" value="${F.date}">
+ <label class="text-xs mu">🔔 ${t('Reminder')}</label><select id="f_rem" class="inp mb-2">${REM.map(r=>`<option value="${r[0]}" ${+F.remind===r[0]?'selected':''}>${t(r[1])}</option>`).join('')}</select>
+ <p class="text-xs mu mb-4">${F.id?'':'📅 '+t('After saving you can add it to your calendar.')}</p>
+ <button class="btn w-full" onclick="submitForm()">${F.id?t('Save changes'):t('Add')}</button>`;
+}
+function sv(){F.name=$('#f_name').value;F.amount=$('#f_amount').value;F.freq=$('#f_freq').value;F.date=$('#f_date').value;F.remind=$('#f_rem').value}
+function closeSheet(){$('#sheet').classList.remove('open');$('#ov').classList.add('hidden')}
+function submitForm(){
+ sv();const amount=parseFloat(String(F.amount).replace(',','.'));
+ if(!F.name.trim()||isNaN(amount)||amount<0||!F.date){alert(t('Please fill in name, amount and date.'));return}
+ const base={name:F.name.trim().slice(0,80),cat:F.cat,amount,freq:F.freq,remind:+F.remind};
+ if(F.id){S.items=S.items.filter(x=>x.id!==F.id);S.trials=S.trials.filter(x=>x.id!==F.id)}
+ const id=F.id||uid();
+ if(F.trial)S.trials.push({...base,id,end:F.date});else S.items.push({...base,id,due:F.date});
+ save();S.tab=F.trial?'trials':'home';render();
+ if(!F.id&&base.remind>=0)calSheet(id,F.trial);else closeSheet();
+}
+
+/* ---------- actions ---------- */
+const delItem=id=>{if(confirm(t('Delete this expense?'))){S.items=S.items.filter(x=>x.id!==id);save();render()}};
+const delTrial=id=>{S.trials=S.trials.filter(x=>x.id!==id);save();render()};
+function convTrial(id){const r=S.trials.find(x=>x.id===id);S.items.push({id:uid(),name:r.name,cat:r.cat,amount:r.amount,freq:r.freq,due:r.end});S.trials=S.trials.filter(x=>x.id!==id);save();go('home')}
+function exportData(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({items:S.items,trials:S.trials})],{type:'application/json'}));a.download='fixedcosts-backup.json';a.click()}
+function importData(e){
+ const f=e.target.files[0];e.target.value='';if(!f||f.size>1e6)return;
+ const r=new FileReader();
+ r.onload=()=>{try{const d=JSON.parse(r.result);if(!d||!Array.isArray(d.items))throw 0;if(!confirm(t('Import replaces your current list. Continue?')))return;S.items=cl(d.items,false,300);S.trials=cl(d.trials,true,100);S.tab='settings';save();render()}catch{alert(t('Invalid backup file'))}};
+ r.readAsText(f);
+}
+
+/* ---------- calendar reminder ---------- */
+const REM=[[-1,'No reminder'],[0,'Same day'],[1,'1 day before'],[2,'2 days before'],[3,'3 days before'],[7,'1 week before']];
+const isApple=/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
+function calData(x,isT){
+ const d=isT?parse(x.end):nextDue(x),p=n=>String(n).padStart(2,'0'),ymd=a=>''+a.getFullYear()+p(a.getMonth()+1)+p(a.getDate());
+ return {d,s:ymd(d),e:ymd(new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)),title:(isT?'⏳ ':'💶 ')+x.name+' · '+eur(x.amount),rr:isT?'':(x.freq==='yearly'?'FREQ=YEARLY':'FREQ=MONTHLY;INTERVAL='+STEP[x.freq])};
+}
+const gcal=c=>'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(c.title)+'&dates='+c.s+'/'+c.e+(c.rr?'&recur='+encodeURIComponent('RRULE:'+c.rr):'')+'&details='+encodeURIComponent('FixedCosts');
+function calSheet(id,isT){
+ const x=(isT?S.trials:S.items).find(r=>r.id===id);if(!x)return;
+ const c=calData(x,isT),rm=REM.find(r=>r[0]===x.remind),n=isT?1:0;
+ const ap=`<button class="btn w-full mb-2" onclick="icsFile('${id}',${n})">🍎 Apple Calendar (iPhone, Mac)</button>`;
+ const go=`<a class="btn w-full mb-2 block text-center" target="_blank" rel="noopener" href="${esc(gcal(c))}">Google Calendar</a>`;
+ const ics=`<button class="chip w-full py-3 mb-3" onclick="icsFile('${id}',${n})">⬇️ ${t('Download .ics file (Outlook & others)')}</button>`;
+ $('#sheet').innerHTML=`<div class="flex justify-between items-center mb-3"><h2 class="text-lg font-bold">📅 ${t('Add to calendar')}</h2><button class="mu text-2xl" onclick="closeSheet()">✕</button></div>
+ <div class="card c2 p-3 mb-4 text-sm"><div class="font-semibold">${esc(x.name)} · ${eur(x.amount)}</div><div class="mu">${fmtD(c.d)} · 🔔 ${t(rm?rm[1]:'No reminder')}</div></div>
+ ${isApple?ap+go:go+ics}
+ <p class="text-xs mu mt-1">${t('Works without installing the app.')} ${t('Google Calendar may use your default notification. You can change it inside the event.')}<br><br>${t('Calendar events do not update automatically. If you change the date or amount, add it again and delete the old event.')}</p>
+ <button class="w-full mt-3 text-sm mu" onclick="closeSheet()">${t('Not now')}</button>`;
+ $('#ov').classList.remove('hidden');requestAnimationFrame(()=>$('#sheet').classList.add('open'));
+}
+function icsFile(id,isT){
+ const x=(isT?S.trials:S.items).find(r=>r.id===id);if(!x)return;
+ const c=calData(x,isT),q=s=>String(s).replace(/[\\;,]/g,'\\$&'),now=new Date().toISOString().replace(/[-:]|\.\d+/g,'');
+ const R=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//FixedCosts//EN','CALSCALE:GREGORIAN','BEGIN:VEVENT','UID:'+x.id+'@fixedcosts','DTSTAMP:'+now,'DTSTART;VALUE=DATE:'+c.s,'DTEND;VALUE=DATE:'+c.e,'SUMMARY:'+q(c.title)];
+ if(c.rr)R.push('RRULE:'+c.rr);
+ if(x.remind>=0){const h=x.remind*24-9;R.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+q(c.title),'TRIGGER:'+(h>0?'-PT'+h+'H':'PT'+(-h)+'H'),'END:VALARM')}
+ R.push('END:VEVENT','END:VCALENDAR');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([R.join('\r\n')],{type:'text/calendar'}));a.download='fixedcosts-'+x.id+'.ics';a.click();
+}
+
+/* ---------- install prompt ---------- */
+let DP=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();DP=e;if(S.user&&S.tab==='settings')render()});
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+function install(){if(DP){DP.prompt();DP=null}else alert(t(isIOS?'On iPhone: tap Share, then “Add to Home Screen”.':'Open your browser menu and choose “Install app” or “Add to Home screen”.'))}
+
+/* ---------- PWA ---------- */
+(function(){
+ try{
+  document.documentElement.lang=L;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#7c8cff"/><text x="256" y="350" font-size="280" text-anchor="middle" fill="#fff" font-family="Arial" font-weight="bold">€</text></svg>`;
+  const icon='data:image/svg+xml,'+encodeURIComponent(svg);
+  $('#ai').href=icon;$('#ic').href=icon;
+  const m={name:'FixedCosts',short_name:'FixedCosts',start_url:location.href.split('#')[0].split('?')[0],display:'standalone',background_color:'#0b1020',theme_color:'#0b1020',icons:[{src:icon,sizes:'512x512',type:'image/svg+xml',purpose:'any'}]};
+  $('#mf').href=URL.createObjectURL(new Blob([JSON.stringify(m)],{type:'application/manifest+json'}));
+  if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+ }catch(err){console.warn('PWA setup skipped',err)}
+})();
+render();
+setTimeout(()=>{if(S.user===undefined&&!window.FB){$('#app').innerHTML=`<div class="card p-6 mt-16 text-center"><p class="font-semibold mb-1">${t('Cannot connect')}</p><p class="text-sm mu">${t('Check your internet connection and reload the page.')}</p></div>`}},10000);
+</script>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth,onAuthStateChanged,GoogleAuthProvider,signInWithPopup,signOut,sendSignInLinkToEmail,isSignInWithEmailLink,signInWithEmailLink,deleteUser} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc,deleteDoc} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+const app=initializeApp({
+ apiKey:"AIzaSyDqkFVsKYjA2Ir1_3OwZ9LW2HSMXQ6QcIQ",
+ authDomain:"fixedcosts-88304.firebaseapp.com",
+ projectId:"fixedcosts-88304",
+ storageBucket:"fixedcosts-88304.firebasestorage.app",
+ messagingSenderId:"868875138570",
+ appId:"1:868875138570:web:71cf4c1fed069a139251f3"
+});
+const auth=getAuth(app),db=getFirestore(app);
+const ref=u=>doc(db,'users',u.uid,'data','main');
+window.FB={
+ lang:l=>{auth.languageCode=l},
+ google:()=>signInWithPopup(auth,new GoogleAuthProvider()),
+ mail:async e=>{await sendSignInLinkToEmail(auth,e,{url:location.origin+location.pathname,handleCodeInApp:true});localStorage.setItem('fc_email',e)},
+ out:()=>signOut(auth),
+ load:async()=>{const s=await getDoc(ref(auth.currentUser));return s.exists()?s.data():null},
+ save:d=>setDoc(ref(auth.currentUser),d),
+ del:async()=>{await deleteDoc(ref(auth.currentUser));await deleteUser(auth.currentUser)}
+};
+if(isSignInWithEmailLink(auth,location.href)){
+ const e=localStorage.getItem('fc_email')||prompt('Email');
+ signInWithEmailLink(auth,e,location.href).then(()=>{localStorage.removeItem('fc_email');history.replaceState(null,'',location.pathname)}).catch(x=>alert(x.code));
+}
+onAuthStateChanged(auth,u=>window.authChanged(u));
+</script>
+</body>
+</html>
